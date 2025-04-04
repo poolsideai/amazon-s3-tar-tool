@@ -20,10 +20,10 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 )
 
-func buildToc(ctx context.Context, objectList []*S3Obj) (*S3Obj, *S3Obj, error) {
+func buildToc(ctx context.Context, objectList []*S3Obj, opts *S3TarS3Options) (*S3Obj, *S3Obj, error) {
 
-	headers := processHeaders(ctx, objectList, false)
-	toc, err := _buildToc(ctx, headers, objectList)
+	headers := processHeaders(ctx, objectList, false, opts)
+	toc, err := _buildToc(ctx, headers, objectList, opts)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -33,24 +33,24 @@ func buildToc(ctx context.Context, objectList []*S3Obj) (*S3Obj, *S3Obj, error) 
 	tocObj.Key = aws.String("toc.csv")
 	tocObj.AddData(toc.Bytes())
 	// passing nil as we don't need to set permissions/owner/group for toc.csv
-	tocHeader := buildHeader(tocObj, nil, false, nil)
+	tocHeader := buildHeader(tocObj, nil, false, opts.DirectoryPrefix, nil)
 	tocHeader.Bucket = objectList[0].Bucket
 	tocObj.Bucket = objectList[0].Bucket
 
 	return tocObj, &tocHeader, nil
 }
 
-func _buildToc(ctx context.Context, headers []*S3Obj, objectList []*S3Obj) (*bytes.Buffer, error) {
+func _buildToc(ctx context.Context, headers []*S3Obj, objectList []*S3Obj, opts *S3TarS3Options) (*bytes.Buffer, error) {
 
 	var currLocation int64 = 0
-	data, err := createCSVTOC(currLocation, headers, objectList)
+	data, err := createCSVTOC(currLocation, headers, objectList, opts)
 	if err != nil {
 		return nil, err
 	}
 	estimate := int64(data.Len())
 
 	for {
-		data, err = createCSVTOC(int64(estimate), headers, objectList)
+		data, err = createCSVTOC(int64(estimate), headers, objectList, opts)
 		if err != nil {
 			return nil, err
 		}
@@ -66,7 +66,7 @@ func _buildToc(ctx context.Context, headers []*S3Obj, objectList []*S3Obj) (*byt
 	return data, nil
 }
 
-func createCSVTOC(offset int64, headers []*S3Obj, objectList []*S3Obj) (*bytes.Buffer, error) {
+func createCSVTOC(offset int64, headers []*S3Obj, objectList []*S3Obj, opts *S3TarS3Options) (*bytes.Buffer, error) {
 	headerOffset := paxTarHeaderSize
 	if tarFormat == tar.FormatGNU {
 		headerOffset = gnuTarHeaderSize
@@ -79,8 +79,12 @@ func createCSVTOC(offset int64, headers []*S3Obj, objectList []*S3Obj) (*bytes.B
 	for i := 0; i < len(objectList); i++ {
 		currLocation += *headers[i].Size
 		line := []string{}
+		key := *objectList[i].Key
+		if opts.DirectoryPrefix != "" {
+			key = strings.Replace(key, opts.DirectoryPrefix, "", 1)
+		}
 		line = append(line,
-			*objectList[i].Key,
+			key,
 			fmt.Sprintf("%d", currLocation),
 			fmt.Sprintf("%d", *objectList[i].Size),
 			*objectList[i].ETag)

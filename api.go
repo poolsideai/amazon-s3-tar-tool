@@ -7,9 +7,10 @@ import (
 	"archive/tar"
 	"context"
 	"fmt"
+	"strings"
+
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
-	"strings"
 )
 
 type Archiver interface {
@@ -79,7 +80,7 @@ func (a *ArchiveClient) Extract(ctx context.Context, options *S3TarS3Options, op
 		fn(&opts)
 	}
 
-	return Extract(ctx, a.client, opts.extractPrefix, &opts)
+	return Extract(ctx, a.client, opts.DirectoryPrefix, &opts)
 }
 
 func (a *ArchiveClient) List(ctx context.Context, archiveS3Url string, options *S3TarS3Options, optFns ...func(options *S3TarS3Options)) (TOC, error) {
@@ -105,9 +106,9 @@ func WithStorageClass(sc string) func(*S3TarS3Options) {
 	}
 }
 
-func WithExtractPrefix(prefix string) func(*S3TarS3Options) {
+func WithDirectoryPrefix(prefix string) func(*S3TarS3Options) {
 	return func(opts *S3TarS3Options) {
-		opts.extractPrefix = prefix
+		opts.DirectoryPrefix = prefix
 	}
 }
 

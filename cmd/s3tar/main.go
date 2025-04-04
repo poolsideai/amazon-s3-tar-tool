@@ -401,7 +401,7 @@ func run(args []string) error {
 				s3opts.DstPrefix = filepath.Dir(s3opts.DstKey)
 				ctx = s3tar.SetLogLevel(ctx, logLevel)
 				archiveClient := newArchiveClient(svc)
-				return archiveClient.Extract(ctx, s3opts, s3tar.WithExtractPrefix(prefix))
+				return archiveClient.Extract(ctx, s3opts, s3tar.WithDirectoryPrefix(prefix))
 			} else if list {
 				s3opts := &s3tar.S3TarS3Options{
 					Threads:      threads,

@@ -143,7 +143,7 @@ func createFromList(ctx context.Context, svc *s3.Client, objectList []*S3Obj, op
 		}
 
 		Debugf(ctx, "building toc")
-		manifestObj, _, err := buildToc(ctx, objectList)
+		manifestObj, _, err := buildToc(ctx, objectList, opts)
 		if err != nil {
 			fmt.Printf("buildToc: %s", err.Error())
 			return err
@@ -219,7 +219,7 @@ func concatObjAndHeader(ctx context.Context, svc *s3.Client, objectList []*S3Obj
 	if err != nil {
 		return nil, err
 	}
-	manifestObj, _, err := buildToc(ctx, objectList)
+	manifestObj, _, err := buildToc(ctx, objectList, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -254,7 +254,7 @@ func concatObjAndHeader(ctx context.Context, svc *s3.Client, objectList []*S3Obj
 					head = nil
 				}
 
-				h := buildHeader(nextObject, p1, false, head)
+				h := buildHeader(nextObject, p1, false, opts.DirectoryPrefix, head)
 				p2 = &h
 				bytesAccum += *p1.Size + *p2.Size
 			} else {
@@ -529,7 +529,7 @@ func processSmallFiles(ctx context.Context, client *s3.Client, objectList []*S3O
 
 	Debugf(ctx, "processSmallFiles path")
 
-	indexList, totalSize := createGroups(ctx, objectList)
+	indexList, totalSize := createGroups(ctx, objectList, opts)
 	eofPadding := generateLastBlock(totalSize, opts)
 	objectList = append(objectList, eofPadding)
 	headList = append(headList, nil)
@@ -649,7 +649,7 @@ func _processSmallFiles(ctx context.Context, objectList []*S3Obj, headList []*s3
 			if (i - 1) >= 0 {
 				prev = objectList[i-1]
 			}
-			header := buildHeader(objectList[i], prev, false, headList[i])
+			header := buildHeader(objectList[i], prev, false, opts.DirectoryPrefix, headList[i])
 			header.Bucket = opts.DstBucket
 			pairs := []*S3Obj{&header, {
 				Object:  objectList[i].Object, // fix this
@@ -715,7 +715,7 @@ func estimateFinalSize(objectList []*S3Obj) int64 {
 	return estimatedSize
 }
 
-func createGroups(ctx context.Context, objectList []*S3Obj) ([]Index, int64) {
+func createGroups(ctx context.Context, objectList []*S3Obj, opts *S3TarS3Options) ([]Index, int64) {
 
 	// Walk through all the parts and build groups of 500MB
 	// so we can parallelize.
@@ -727,7 +727,7 @@ func createGroups(ctx context.Context, objectList []*S3Obj) ([]Index, int64) {
 	Infof(ctx, "estimated final size: %d bytes (with headers + padding)\nmultipart part-size: %d bytes\n", estimatedSize, partSize)
 
 	// passing nil for head, header is only used to estimate size, so permissions are not needed
-	h := buildHeader(objectList[0], nil, false, nil)
+	h := buildHeader(objectList[0], nil, false, opts.DirectoryPrefix, nil)
 	currSize := *h.Size + *objectList[0].Size
 	var totalSize int64 = currSize
 	for i := 1; i < len(objectList); i++ {
@@ -736,7 +736,7 @@ func createGroups(ctx context.Context, objectList []*S3Obj) ([]Index, int64) {
 			prev = objectList[i-1]
 		}
 		// passing nil for head, header is only used to estimate size, so permissions are not needed
-		header := buildHeader(objectList[i], prev, false, nil)
+		header := buildHeader(objectList[i], prev, false, opts.DirectoryPrefix, nil)
 		l := int64(len(header.Data)) + *objectList[i].Size
 		currSize += l
 		totalSize += l

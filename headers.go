@@ -53,9 +53,12 @@ import (
 //	}
 //	result := buildHeader(o, prev, addZeros, head)
 //	fmt.Println(result)
-func buildHeader(o, prev *S3Obj, addZeros bool, head *s3.HeadObjectOutput) S3Obj {
+func buildHeader(o, prev *S3Obj, addZeros bool, directoryPrefix string, head *s3.HeadObjectOutput) S3Obj {
 
 	name := *o.Key
+	if directoryPrefix != "" {
+		name = strings.Replace(name, directoryPrefix, "", 1)
+	}
 	var buff bytes.Buffer
 	tw := tar.NewWriter(&buff)
 	hdr := &tar.Header{
@@ -166,7 +169,7 @@ func s3metadataToTime(timeStr string) time.Time {
 	return timeValue
 }
 
-func buildHeaders(objectList []*S3Obj, frontPad bool) []*S3Obj {
+func buildHeaders(objectList []*S3Obj, frontPad bool, opts *S3TarS3Options) []*S3Obj {
 	headers := []*S3Obj{}
 	for i := 0; i < len(objectList); i++ {
 		o := objectList[i]
@@ -185,7 +188,7 @@ func buildHeaders(objectList []*S3Obj, frontPad bool) []*S3Obj {
 		 * inspection of createCSVTOC shows that file permissions, uid and gid are not used in the manifest
 		 * therefore we do not need to pass in the head object output
 		 */
-		newObject := buildHeader(o, prev, addZero, nil)
+		newObject := buildHeader(o, prev, addZero, opts.DirectoryPrefix, nil)
 		newObject.PartNum = i
 		newObject.Key = aws.String(filename + ".hdr")
 		headers = append(headers, &newObject)
@@ -193,8 +196,8 @@ func buildHeaders(objectList []*S3Obj, frontPad bool) []*S3Obj {
 	return headers
 }
 
-func processHeaders(ctx context.Context, objectList []*S3Obj, frontPad bool) []*S3Obj {
-	headers := buildHeaders(objectList, frontPad)
+func processHeaders(ctx context.Context, objectList []*S3Obj, frontPad bool, opts *S3TarS3Options) []*S3Obj {
+	headers := buildHeaders(objectList, frontPad, opts)
 	sort.Sort(byPartNum(headers))
 
 	///////////////////////

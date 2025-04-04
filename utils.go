@@ -53,7 +53,7 @@ type S3TarS3Options struct {
 	ExternalToc           string
 	tarFormat             tar.Format
 	storageClass          types.StorageClass
-	extractPrefix         string
+	DirectoryPrefix       string
 	ConcatInMemory        bool
 	UrlDecode             bool
 	UserMaxPartSize       int64
